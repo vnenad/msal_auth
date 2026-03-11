@@ -258,22 +258,37 @@ public class MsalAuthPlugin: NSObject, FlutterPlugin {
             return
         }
 
-        var account: MSALAccount!
-
         if MsalAuth.pcaType == PublicClientApplicationType.single {
-            account = getCurrentAccount()
+            getCurrentAccount { [weak self] account in
+                guard let self = self else { return }
+                guard let account else {
+                    self.setNoCurrentAccountError(result: result)
+                    return
+                }
+                self.performSilentTokenAcquisition(
+                    pca: pca, scopes: scopes, account: account,
+                    authority: authority, result: result)
+            }
         } else {
-            account = getAccount(identifier: identifier!)
+            let account = getAccount(identifier: identifier!)
+            guard let account else {
+                setNoCurrentAccountError(result: result)
+                return
+            }
+            performSilentTokenAcquisition(
+                pca: pca, scopes: scopes, account: account,
+                authority: authority, result: result)
         }
+    }
 
-        guard let account else {
-            setNoCurrentAccountError(result: result)
-            return
-        }
-
+    private func performSilentTokenAcquisition(
+        pca: MSALPublicClientApplication, scopes: [String],
+        account: MSALAccount, authority: String?,
+        result: @escaping FlutterResult
+    ) {
         let silentParams = MSALSilentTokenParameters(
             scopes: scopes, account: account)
-        
+
         if let authority = authority {
             do {
                 let msalAuthority = try getMsalAuthority(authority: authority)
@@ -336,6 +351,17 @@ public class MsalAuthPlugin: NSObject, FlutterPlugin {
         return account
     }
 
+    /// Asynchronously retrieves the current account via completion handler.
+    private func getCurrentAccount(completion: @escaping (MSALAccount?) -> Void) {
+        guard let pca = MsalAuth.publicClientApplication else {
+            completion(nil)
+            return
+        }
+        pca.getCurrentAccount(with: MSALParameters()) { current, previous, error in
+            completion(current)
+        }
+    }
+
     /// Signs out from public client application. used with single account mode.
     /// - Parameter result: Result of the method call.
     private func signOut(result: @escaping FlutterResult) {
@@ -344,7 +370,12 @@ public class MsalAuthPlugin: NSObject, FlutterPlugin {
             return
         }
 
-        if let currentAccount = getCurrentAccount() {
+        getCurrentAccount { [weak self] currentAccount in
+            guard let self = self else { return }
+            guard let currentAccount else {
+                self.setNoCurrentAccountError(result: result)
+                return
+            }
             pca.signout(
                 with: currentAccount, signoutParameters: MSALSignoutParameters()
             ) { success, error in
@@ -357,8 +388,6 @@ public class MsalAuthPlugin: NSObject, FlutterPlugin {
                     self.setMsalError(error: error, result: result)
                 }
             }
-        } else {
-            setNoCurrentAccountError(result: result)
         }
     }
 
