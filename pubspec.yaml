@@ -1,6 +1,6 @@
 name: msal_auth
-description: "A comprehensive Flutter plugin for managing Microsoft authentication using the native Microsoft Authentication Library (MSAL)."
-version: 3.0.1
+description: "A comprehensive Flutter plugin for managing Microsoft authentication using the Microsoft Authentication Library (MSAL) on Android, iOS, and Web."
+version: 4.0.0
 homepage: https://auberginesolutions.com
 repository: https://github.com/nayanAubie/msal_auth
 issue_tracker: https://github.com/nayanAubie/msal_auth/issues
@@ -12,7 +12,6 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  intl: ^0.20.1
 
 dev_dependencies:
   flutter_lints: ^5.0.0

@@ -10,8 +10,12 @@ Future<PlatformMultipleAccountPca> createMultipleAccountPca({
   IosConfig? iosConfig,
   WebConfig? webConfig,
 }) async {
-  assert(webConfig != null, 'Web config is required for web platform');
-  return WebMultipleAccountPca.create(config: webConfig!);
+  if (webConfig == null) {
+    throw MsalPcaInitException(
+      message: 'WebConfig is required for web platform',
+    );
+  }
+  return WebMultipleAccountPca.create(config: webConfig);
 }
 
 Future<PlatformSingleAccountPca> createSingleAccountPca({
@@ -20,6 +24,10 @@ Future<PlatformSingleAccountPca> createSingleAccountPca({
   IosConfig? iosConfig,
   WebConfig? webConfig,
 }) async {
-  assert(webConfig != null, 'Web config is required for web platform');
-  return WebSingleAccountPca.create(config: webConfig!);
+  if (webConfig == null) {
+    throw MsalPcaInitException(
+      message: 'WebConfig is required for web platform',
+    );
+  }
+  return WebSingleAccountPca.create(config: webConfig);
 }

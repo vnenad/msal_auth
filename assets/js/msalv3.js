@@ -39,6 +39,15 @@ var msalAuth = (function () {
     redirectHandlerTask = msalObject.handleRedirectPromise();
   }
 
+  // Convert Date objects in auth result to milliseconds since epoch
+  // for reliable cross-platform parsing.
+  function normalizeAuthResult(result) {
+    if (result && result.expiresOn instanceof Date) {
+      result.expiresOn = result.expiresOn.getTime();
+    }
+    return result;
+  }
+
   async function acquireToken(scopes, prompt, loginHint, useRedirect) {
     let parameters = {
       scopes: scopes,
@@ -49,7 +58,7 @@ var msalAuth = (function () {
     if (useRedirect) {
       msalObject.acquireTokenRedirect(parameters);
     } else {
-      return await msalObject.loginPopup(parameters);
+      return normalizeAuthResult(await msalObject.loginPopup(parameters));
     }
   }
 
@@ -62,7 +71,7 @@ var msalAuth = (function () {
     // We must wait for it to complete before we attempt to acquire a token silently.
     let result = await redirectHandlerTask;
     if (result !== null) {
-      return result;
+      return normalizeAuthResult(result);
     }
 
     const account = getAccount(identifier);
@@ -76,7 +85,7 @@ var msalAuth = (function () {
       account: account,
     });
 
-    return silentAuthResult;
+    return normalizeAuthResult(silentAuthResult);
   }
 
   function getAccount(identifier) {
@@ -90,19 +99,23 @@ var msalAuth = (function () {
     return msalObject.getAllAccounts();
   }
 
-  async function logout(identifier) {
+  async function logout(identifier, showPopup) {
     const account = getAccount(identifier);
 
     if (!account) {
       return;
     }
 
-    await msalObject.logoutRedirect({
-      account: account,
-      onRedirectNavigate: (_) => {
-        return false;
-      },
-    });
+    if (showPopup) {
+      await msalObject.logoutPopup({ account: account });
+    } else {
+      await msalObject.logoutRedirect({
+        account: account,
+        onRedirectNavigate: (_) => {
+          return false;
+        },
+      });
+    }
   }
 
   return {

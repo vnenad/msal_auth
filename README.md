@@ -2,20 +2,16 @@
 
 Microsoft Authentication 🔐 Library for Flutter.
 
-`msal_auth` plugin provides Microsoft authentication in Android and iOS devices using native MSAL library. This is very straightforward and easy to use.
+`msal_auth` plugin provides Microsoft authentication in Android, iOS and Web using native MSAL libraries. This is very straightforward and easy to use.
 
 ## Platform Support
 
-| Android | iOS     |
-|---------|---------|
-| SDK 21+ | iOS 14+ |
+| Android | iOS     | Web     |
+|---------|---------|---------|
+| SDK 21+ | iOS 14+ | All modern browsers |
 
 ## Features 🚀
 
-- Option to set one of the following broker (Authentication middleware):
-  - MS Authenticator App
-  - Browser
-  - In-App WebView
 - **Single** & **Multiple** account mode support
 - Supports different identity providers (authority):
   - **AAD** (Microsoft Entra ID)
@@ -23,6 +19,8 @@ Microsoft Authentication 🔐 Library for Flutter.
 - Acquire token **interactively** & **silently**
 - Option to set **login hint** & **prompt type** in acquiring token
 - Complete authentication result with account information
+- **Android/iOS**: Option to set broker (MS Authenticator App, Browser, In-App WebView)
+- **Web**: Popup and redirect authentication flows, configurable cache location
 ---
 
 To implement `MSAL` in Flutter, you first need to set up an app in the `Azure Portal` and configure certain platform-specific settings.
@@ -38,7 +36,7 @@ To implement `MSAL` in Flutter, you first need to set up an app in the `Azure Po
 
   ![Azure Dashboard](/Screenshots/Azure-Dashboard.png)
 
-- Next, you need to add platform-specific configurations for **Android** and **iOS** in the Azure Portal. To do this, navigate to `Manage > Authentication > Add platform`.
+- Next, you need to add platform-specific configurations in the Azure Portal. To do this, navigate to `Manage > Authentication > Add platform`.
 
 ---
 
@@ -245,6 +243,37 @@ func scene(_ scene: UIScene, openURLContexts URLContexts: Set<UIOpenURLContext>)
 
 > See more info on [iOS MSAL configuration].
 
+## Web Configuration
+
+### Azure Portal Setup
+
+- In the Azure Portal, navigate to `Manage > Authentication > Add platform` and select **Single-page application** (SPA).
+
+> **Important:** You must select **Single-page application**, not "Web". The SPA platform type configures the correct CORS headers and token response for browser-based authentication.
+
+- Set the `Redirect URI` to your application's URL (e.g., `http://localhost:8080` for local development).
+
+---
+
+### Add MSAL.js Scripts to `index.html`
+
+Add the following `<script>` tags to your `web/index.html` file, **before** the Flutter bootstrap script:
+
+```html
+<head>
+  <!-- ... other head content ... -->
+  <script src="assets/packages/msal_auth/assets/js/msal-browser.min.js"></script>
+  <script src="assets/packages/msal_auth/assets/js/msalv3.js"></script>
+</head>
+<body>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+```
+
+These scripts are bundled with the `msal_auth` package and will be available at the `assets/packages/msal_auth/` path when your app is built.
+
+---
+
 ## Code Implementation 👨‍💻
 
 This section covers how to write the `Dart` code to set up an `MSAL` application in `Flutter` and authenticate the user.
@@ -267,14 +296,26 @@ final msalAuth = await SingleAccountPca.create(
     // Change authority type to 'b2c' for business to customer flow.
     authorityType: AuthorityType.aad,
   ),
+  webConfig: WebConfig(
+    clientId: '<MICROSOFT_CLIENT_ID>',
+    tenant: '<TENANT_ID>',
+    redirectUri: 'http://localhost:8080',
+    // Optional: set cache location (default: localStorage)
+    // cacheLocation: CacheLocation.sessionStorage,
+    // Optional: for B2C, set isB2C and policy
+    // isB2C: true,
+    // policy: 'b2c_1_sign_in',
+  ),
 );
 ```
-  
+
 - On `iOS`, if the broker is set to `AuthMiddleware.msAuthenticator` and the `Authenticator` app is not installed on the device, it will fall back to using `Safari Browser` for authentication.
 
 - By default, login will be attempted to AAD (Microsoft Entra ID). if you want to use B2C, set the `authorityType` to `AuthorityType.b2c`.
 
 - To modify value of `authority` in `iOS`, follow [Configure iOS authority].
+
+- On `Web`, you can use `webUseRedirect: true` in `acquireToken()` to use the redirect flow instead of a popup.
 
 ---
 
@@ -354,9 +395,21 @@ To set it up, create a `.env/development.env` file in the root of your project a
 AAD_CLIENT_ID=your-apps-client-id
 AAD_ANDROID_REDIRECT_URI=your-android-apps-redirect-uri
 AAD_IOS_AUTHORITY=https://login.microsoftonline.com/common
+AAD_TENANT=your-tenant-id
+WEB_REDIRECT_URI=http://localhost:8080
 ```
 
 Use B2C authority URL in `AAD_IOS_AUTHORITY` if your app uses `b2c` flow.
+
+To run the example app on web:
+
+```bash
+cd example
+flutter run -d chrome \
+  --dart-define=AAD_CLIENT_ID=your-client-id \
+  --dart-define=AAD_TENANT=your-tenant-id \
+  --dart-define=WEB_REDIRECT_URI=http://localhost:PORT
+```
 
 Follow [`example`] code for more details on implementation.
 

@@ -29,7 +29,7 @@ external JSPromise<JSAuthenticationResult?> jsAcquireTokenSilent(
 );
 
 @JS('getAccount')
-external JSAccount jsGetAccount(JSString? identifier);
+external JSAccount? jsGetAccount(JSString? identifier);
 
 @JS('getAccounts')
 external JSArray<JSAccount> jsGetAccounts();
@@ -41,15 +41,56 @@ external JSPromise jsLogout(
   JSBoolean showPopup,
 );
 
+/// Extension type for accessing MSAL.js error properties.
+extension type _JSMsalError._(JSObject _) implements JSObject {
+  external JSString? get errorCode;
+  external JSString? get errorMessage;
+  external JSString? get name;
+}
+
+/// Converts a JS error from MSAL.js into the appropriate [MsalException].
+MsalException _convertJsError(Object error) {
+  try {
+    // ignore: invalid_runtime_check_with_js_interop_types
+    final jsError = _JSMsalError._(error as JSObject);
+    final errorCode = jsError.errorCode?.toDart ?? '';
+    final errorMessage = jsError.errorMessage?.toDart ??
+        jsError.name?.toDart ??
+        'Unknown error';
+
+    if (errorCode == 'user_cancelled') {
+      return MsalUserCancelException(message: errorMessage);
+    }
+
+    final name = jsError.name?.toDart ?? '';
+    if (name == 'InteractionRequiredAuthError' ||
+        errorCode == 'interaction_required') {
+      return MsalUiRequiredException(message: errorMessage);
+    }
+
+    if (name == 'ServerError' || name == 'ServerException') {
+      return MsalServerException(message: errorMessage);
+    }
+
+    return MsalClientException(errorCode: errorCode, message: errorMessage);
+  } catch (_) {
+    return MsalException(message: error.toString());
+  }
+}
+
 class WebOAuth {
   WebOAuth(this.config);
 
   final WebConfig config;
 
   Future<void> init() async {
-    await jsInit(
-      JSMsalConfig.fromWebConfig(config),
-    ).toDart;
+    try {
+      await jsInit(
+        JSMsalConfig.fromWebConfig(config),
+      ).toDart;
+    } catch (e) {
+      throw MsalPcaInitException(message: 'Failed to initialize MSAL: $e');
+    }
   }
 
   Future<AuthenticationResult> acquireToken({
@@ -58,43 +99,66 @@ class WebOAuth {
     String? loginHint,
     bool webUseRedirect = false,
   }) async {
-    final jsAuthenticationResult = await jsAcquireToken(
-      scopes.map((scope) => scope.toJS).toList().toJS,
-      prompt.name.toJS,
-      loginHint?.toJS,
-      false.toJS,
-    ).toDart;
+    try {
+      final jsAuthenticationResult = await jsAcquireToken(
+        scopes.map((scope) => scope.toJS).toList().toJS,
+        prompt.name.toJS,
+        loginHint?.toJS,
+        webUseRedirect.toJS,
+      ).toDart;
 
-    if (jsAuthenticationResult == null) {
-      throw MsalException(message: 'No authentication result');
+      if (jsAuthenticationResult == null) {
+        throw MsalException(message: 'No authentication result');
+      }
+      return jsAuthenticationResult.toDart;
+    } on MsalException {
+      rethrow;
+    } catch (e) {
+      throw _convertJsError(e);
     }
-    return jsAuthenticationResult.toDart;
   }
 
   Future<AuthenticationResult> acquireTokenSilent({
     required List<String> scopes,
     String? identifier,
   }) async {
-    final jsAuthenticationResult = await jsAcquireTokenSilent(
-      scopes.map((scope) => scope.toJS).toList().toJS,
-      identifier?.toJS,
-    ).toDart;
+    try {
+      final jsAuthenticationResult = await jsAcquireTokenSilent(
+        scopes.map((scope) => scope.toJS).toList().toJS,
+        identifier?.toJS,
+      ).toDart;
 
-    if (jsAuthenticationResult == null) {
-      throw MsalException(message: 'No authentication result');
+      if (jsAuthenticationResult == null) {
+        throw MsalException(message: 'No authentication result');
+      }
+      return jsAuthenticationResult.toDart;
+    } on MsalException {
+      rethrow;
+    } catch (e) {
+      throw _convertJsError(e);
     }
-    return jsAuthenticationResult.toDart;
   }
 
   Future<Account> getAccount([String? identifier]) async {
-    return jsGetAccount(identifier?.toJS).toDart;
+    final jsAccount = jsGetAccount(identifier?.toJS);
+    if (jsAccount == null) {
+      throw MsalException(message: 'No account found');
+    }
+    return jsAccount.toDart;
   }
 
   Future<List<Account>> getAccounts() async {
-    return jsGetAccounts().toDart.map((jsAccount) => jsAccount.toDart).toList();
+    return jsGetAccounts()
+        .toDart
+        .map((jsAccount) => jsAccount.toDart)
+        .toList();
   }
 
   Future<void> logout([String? identifier]) async {
-    await jsLogout(identifier?.toJS, false.toJS).toDart;
+    try {
+      await jsLogout(identifier?.toJS, false.toJS).toDart;
+    } catch (e) {
+      throw _convertJsError(e);
+    }
   }
 }

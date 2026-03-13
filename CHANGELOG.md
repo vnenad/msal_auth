@@ -1,3 +1,16 @@
+## 4.0.0
+- Added **web platform support** using Microsoft's MSAL.js (msal-browser) library.
+  - Popup and redirect authentication flows.
+  - Configurable cache location (localStorage, sessionStorage, memoryStorage).
+  - Azure AD B2C support on web.
+- Added `WebConfig` class for web platform configuration.
+- Added `webConfig` parameter to `SingleAccountPca.create()` and `MultipleAccountPca.create()`.
+- Added `webUseRedirect` parameter to `acquireToken()` for redirect flow on web.
+- Refactored platform architecture to use conditional imports and factory pattern.
+- Added comprehensive error handling for web (maps MSAL.js errors to `MsalException` subtypes).
+- Removed `intl` dependency.
+- Removed macOS support.
+
 ## 3.0.1
 - Added `Account Mode` related instructions for Android in the README & fixed Dart analysis.
 
